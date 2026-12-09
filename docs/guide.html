@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ChainGuard Guide</title>
+<style>
+  @page { size: A4; margin: 18mm; }
+  body { font: 11pt/1.45 Arial, sans-serif; color: #000; }
+  h1 { font-size: 20pt; margin: 0 0 4pt; }
+  h2 { font-size: 14pt; margin: 18pt 0 6pt; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p, li { margin: 0 0 6pt; }
+  pre, code { font-family: Consolas, monospace; font-size: 9.5pt; }
+  pre { border: 1px solid #999; padding: 6pt; white-space: pre-wrap; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; break-inside: avoid; }
+  th, td { border: 1px solid #999; padding: 3pt 6pt; text-align: left; vertical-align: top; }
+  figure { margin: 8pt 0 12pt; break-inside: avoid; }
+  figcaption { font-size: 9.5pt; margin-top: 3pt; }
+  .crop { overflow: hidden; border: 1px solid #999; }
+  .crop img { width: 100%; display: block; }
+</style>
+</head>
+<body>
+
+<h1>ChainGuard</h1>
+<p>Blockchain-secured audit trail for AI-based network intrusion detection. Guide to running, using and understanding the prototype.</p>
+
+<h2>1. What the project does</h2>
+<p>An intrusion detection system (IDS) raises alerts when it sees an attack. Those alerts are the evidence of what happened. If they sit in an ordinary database, an attacker or insider with admin access can edit or delete them and nobody can prove it.</p>
+<p>ChainGuard closes that gap. A machine learning model classifies network traffic. For every attack alert, the system computes a SHA-256 hash and writes the hash to a smart contract on a blockchain. The full alert stays in a normal local database. A verifier later recomputes the hash of every stored alert and compares it with the blockchain. Any edited, deleted or forged alert is flagged.</p>
+
+<h2>2. What is in the zip</h2>
+<table>
+<tr><th>Item</th><th>Purpose</th></tr>
+<tr><td>ChainGuard_Guide.pdf</td><td>This guide.</td></tr>
+<tr><td>README.md</td><td>Short version of this guide.</td></tr>
+<tr><td>start.ps1</td><td>One command that starts everything.</td></tr>
+<tr><td>chainguard/</td><td>Python code: model training, detector, hashing, blockchain client, verifier, tamper demo, dashboard.</td></tr>
+<tr><td>contracts/ChainGuard.sol</td><td>The Solidity smart contract.</td></tr>
+<tr><td>scripts/deploy.js</td><td>Deploys the contract to the local blockchain.</td></tr>
+<tr><td>test/ChainGuard.test.js</td><td>Smart contract tests.</td></tr>
+<tr><td>data/</td><td>NSL-KDD dataset files (KDDTrain+.txt, KDDTest+.txt).</td></tr>
+<tr><td>models/metrics.json</td><td>Model evaluation report. The trained model file is not in the zip; it is rebuilt on first start.</td></tr>
+<tr><td>docs/</td><td>Screenshots and the source of this guide.</td></tr>
+<tr><td>ChainGuard_Project_Proposal.docx</td><td>The original project proposal.</td></tr>
+<tr><td>requirements.txt, package.json, hardhat.config.js</td><td>Dependency lists and blockchain tool settings.</td></tr>
+</table>
+
+<h2>3. What you need</h2>
+<ul>
+<li>Windows with PowerShell.</li>
+<li>Python 3.10 or newer.</li>
+<li>Node.js 18 or newer.</li>
+<li>Internet access on the first start only, to download Python packages, Node packages and the Solidity compiler.</li>
+</ul>
+
+<h2>4. How to start</h2>
+<p>Unzip the folder, open PowerShell in it, and run:</p>
+<pre>.\start.ps1</pre>
+<p>If PowerShell refuses to run the script, use:</p>
+<pre>powershell -ExecutionPolicy Bypass -File .\start.ps1</pre>
+<p>The script does these steps in order:</p>
+<ol>
+<li>Creates a Python environment in <code>.venv</code> and installs the packages (first start only).</li>
+<li>Installs the Node packages (first start only).</li>
+<li>Starts a local Hardhat blockchain node on port 8545, in a minimized window.</li>
+<li>Deploys the ChainGuard contract and writes its address to <code>deployment.json</code>.</li>
+<li>Trains the model if <code>models/ids_model.joblib</code> is missing. This takes about one minute.</li>
+<li>Opens the dashboard at http://127.0.0.1:5000.</li>
+</ol>
+<p>To stop: press Ctrl+C in the PowerShell window, then close the minimized Hardhat window.</p>
+
+<h2>5. The dashboard</h2>
+<figure>
+<div class="crop" style="aspect-ratio: 1768 / 1545;"><img src="screenshots/1-intact.png" alt="Dashboard with all alerts verified"></div>
+<figcaption>Figure 1. Normal state. Every stored alert matches its on-chain hash, so the banner is green.</figcaption>
+</figure>
+
+<h3>Parts of the page</h3>
+<table>
+<tr><th>Part</th><th>What it shows</th></tr>
+<tr><td>Banner</td><td>Green "Audit trail intact" when everything matches. Red "Tampering detected" with a count when anything does not match.</td></tr>
+<tr><td>Traffic records replayed</td><td>How many dataset records have gone through the model so far.</td></tr>
+<tr><td>Alerts on-chain</td><td>How many alert hashes the smart contract holds.</td></tr>
+<tr><td>Verified, Tampered, Deleted, Unanchored</td><td>How many alerts are in each verification status (section 7).</td></tr>
+<tr><td>Alerts table</td><td>One row per alert, newest first: blockchain record id, status, time, source IP, target, service, attack type, model confidence and gas used.</td></tr>
+<tr><td>Alert detail</td><td>Opens when you click Details on a row. Shows the on-chain hash beside the recomputed hash.</td></tr>
+<tr><td>Model performance</td><td>Accuracy, precision, recall and F1 of the model on the test set.</td></tr>
+<tr><td>Blockchain overhead</td><td>Contract address, gas per alert, total gas, cost estimate and logging latency.</td></tr>
+</table>
+
+<h2>6. Every option on the dashboard</h2>
+<table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Replay 25 records</td><td>Sends the next 25 dataset traffic records through the model. Each record classified as an attack becomes an alert, is hashed, written to the blockchain and stored in the database.</td></tr>
+<tr><td>Start live replay / Stop live replay</td><td>Repeats "Replay 25 records" every 3 seconds until stopped. Use it to show alerts arriving live.</td></tr>
+<tr><td>Edit a random alert</td><td>Acts as an attacker: changes the attack type of one stored alert in the database. The blockchain is not touched.</td></tr>
+<tr><td>Delete a random alert</td><td>Acts as an attacker: removes one alert from the database.</td></tr>
+<tr><td>Insert a fake alert</td><td>Acts as an attacker: adds an alert to the database that was never written to the blockchain.</td></tr>
+<tr><td>Undo tampering</td><td>Reverts every change made by the three attacker buttons, so the demo can be repeated. This exists for the demo only.</td></tr>
+<tr><td>Details (on a row)</td><td>Opens the detail panel for that alert.</td></tr>
+<tr><td>Edit (on a row)</td><td>Same as "Edit a random alert" but for that specific row.</td></tr>
+<tr><td>Delete (on a row)</td><td>Same as "Delete a random alert" but for that specific row.</td></tr>
+</table>
+<p>The page re-verifies all alerts every 5 seconds and after every button click.</p>
+
+<h2>7. Verification statuses</h2>
+<table>
+<tr><th>Status</th><th>Meaning</th><th>How it is detected</th></tr>
+<tr><td>VERIFIED</td><td>The alert is original.</td><td>The recomputed hash equals the on-chain hash.</td></tr>
+<tr><td>TAMPERED</td><td>The alert was edited after it was logged.</td><td>The recomputed hash differs from the on-chain hash.</td></tr>
+<tr><td>DELETED</td><td>The alert was removed from the database.</td><td>The blockchain holds a record with no matching database row.</td></tr>
+<tr><td>UNANCHORED</td><td>The alert is forged.</td><td>The database holds a row with no matching blockchain record.</td></tr>
+</table>
+
+<h2>8. Tamper demo, step by step</h2>
+<ol>
+<li>Click <b>Replay 25 records</b> a few times. All rows show VERIFIED.</li>
+<li>Click <b>Edit a random alert</b>, <b>Delete a random alert</b> and <b>Insert a fake alert</b>.</li>
+<li>The banner turns red and the three rows are flagged (Figure 2).</li>
+<li>Click <b>Details</b> on the TAMPERED row to see the two hashes that no longer match (Figure 3).</li>
+<li>Click <b>Undo tampering</b>. The banner turns green again.</li>
+</ol>
+<figure>
+<div class="crop" style="aspect-ratio: 1568 / 1370;"><img src="screenshots/2-tampered.png" alt="Dashboard after tampering"></div>
+<figcaption>Figure 2. After tampering. Chain id 32 was edited (TAMPERED), chain id 29 was deleted (DELETED), and the top row is a fake alert (UNANCHORED).</figcaption>
+</figure>
+<figure>
+<div class="crop" style="aspect-ratio: 1568 / 478;"><img src="screenshots/3-detail.png" alt="Alert detail panel" style="margin-top: -88.2%;"></div>
+<figcaption>Figure 3. Detail of the edited alert. The attack type was changed from DoS to Probe, so the recomputed hash differs from the on-chain hash.</figcaption>
+</figure>
+
+<h2>9. Command-line options</h2>
+<p>Everything on the dashboard can also be done from PowerShell. Run these in the project folder while the blockchain node is running.</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.train</code></td><td>Trains the model and writes <code>models/metrics.json</code>.</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.detector --count 200</code></td><td>Replays 200 traffic records and logs the alerts. <code>--count</code> sets how many records (default 100).</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.verify</code></td><td>Verifies every alert and prints the result. Exit code 0 means intact, 1 means tampering found.</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.tamper edit</code></td><td>Edits an alert. <code>--id N</code> picks the alert (default random). <code>--field</code> picks <code>attack_type</code>, <code>src_ip</code>, <code>confidence</code> or <code>timestamp</code> (default <code>attack_type</code>). <code>--value</code> sets the new value (default automatic).</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.tamper delete</code></td><td>Deletes an alert. <code>--id N</code> picks the alert (default random).</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.tamper forge</code></td><td>Inserts a fake alert.</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.tamper restore</code></td><td>Undoes all tampering.</td></tr>
+<tr><td><code>.venv\Scripts\python -m chainguard.app</code></td><td>Starts only the dashboard.</td></tr>
+<tr><td><code>npx hardhat node</code></td><td>Starts only the blockchain node.</td></tr>
+<tr><td><code>npx hardhat run scripts/deploy.js --network localhost</code></td><td>Deploys the contract. This also clears the alert database, because old alerts belong to the old contract.</td></tr>
+<tr><td><code>npx hardhat test</code></td><td>Runs the 5 smart contract tests.</td></tr>
+</table>
+<p>Example output of the verify command after the tampering shown in Figure 2:</p>
+<pre>  DELETED    chain id 29  db id None
+  TAMPERED   chain id 32  db id 33
+  UNANCHORED chain id None  db id 37
+On-chain records: 35   off-chain alerts: 35
+Verified 33  Tampered 1  Deleted 1  Unanchored 1
+RESULT: TAMPERING DETECTED</pre>
+
+<h3>Settings</h3>
+<p>Optional environment variables, set before starting:</p>
+<table>
+<tr><th>Variable</th><th>Default</th><th>Purpose</th></tr>
+<tr><td>CHAINGUARD_RPC</td><td>http://127.0.0.1:8545</td><td>Address of the blockchain node.</td></tr>
+<tr><td>CHAINGUARD_DB</td><td>alerts.db in the project folder</td><td>Location of the alert database.</td></tr>
+<tr><td>CHAINGUARD_GAS_PRICE_GWEI</td><td>20</td><td>Gas price used for the cost estimate on the dashboard.</td></tr>
+</table>
+
+<h2>10. How it works inside</h2>
+<pre>traffic record -> Random Forest -> alert -> SHA-256 -+-> SQLite database (full alert)
+                                                     +-> ChainGuard contract (hash + metadata)
+
+verifier: recompute SHA-256 of each database alert, compare with the contract</pre>
+
+<h3>Layer 1: AI detection (chainguard/train.py, chainguard/detector.py)</h3>
+<p>A Random Forest with 200 trees is trained on the NSL-KDD dataset. It puts each traffic record into one of five classes: Normal, DoS, Probe, R2L or U2R. The detector replays records from the test file in a fixed shuffled order. Every record not classified Normal becomes an alert with the attack type and the model's confidence.</p>
+
+<h3>Layer 2: Hashing (chainguard/hashing.py)</h3>
+<p>The alert's timestamp, source IP, target IP, protocol, service, attack type, confidence and record index are written as JSON with sorted keys and fixed number formats, then hashed with SHA-256. The same procedure runs at logging time and at verification time, so an unchanged alert always gives the same hash and any change gives a different one.</p>
+
+<h3>Layer 3: Blockchain (contracts/ChainGuard.sol, chainguard/chain.py)</h3>
+<p>The contract keeps a list of records. Each record holds the alert hash, the block timestamp, the address of the IDS node that sent it, the confidence and the attack type. The contract has no function that edits or removes a record.</p>
+<table>
+<tr><th>Contract function</th><th>Purpose</th></tr>
+<tr><td>logAlert(hash, attackType, confidence)</td><td>Appends a record and emits the AlertLogged event. Only authorized nodes may call it. Rejects an empty hash, a duplicate hash and a confidence above 100%.</td></tr>
+<tr><td>setAuthorized(node, allowed)</td><td>Lets the contract owner allow or block an IDS node.</td></tr>
+<tr><td>count()</td><td>Number of records.</td></tr>
+<tr><td>getRecord(id)</td><td>Reads one record.</td></tr>
+<tr><td>getHashes(start, limit)</td><td>Reads a page of hashes and timestamps. The verifier uses this.</td></tr>
+<tr><td>findHash(hash)</td><td>Says whether a hash is stored and under which id.</td></tr>
+</table>
+<p>The Python side talks to the blockchain node with plain JSON-RPC requests. The hash is written to the blockchain first; the alert is stored in the database only after the transaction succeeds.</p>
+
+<h3>Layer 4: Off-chain store (chainguard/db.py)</h3>
+<p>A SQLite file, <code>alerts.db</code>, holds the full alert plus its transaction hash, block number, gas used and logging latency.</p>
+
+<h3>Layer 5: Verification and dashboard (chainguard/verify.py, chainguard/app.py)</h3>
+<p>The verifier reads all hashes from the contract and all alerts from the database, recomputes each alert's hash, and assigns one of the four statuses in section 7. The dashboard is a Flask web page that runs the verifier and shows the result.</p>
+
+<h2>11. Results</h2>
+<h3>Model</h3>
+<p>Trained on KDDTrain+ (125,973 records), tested on KDDTest+ (22,544 records).</p>
+<table>
+<tr><th></th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+<tr><td>Attack vs normal</td><td>76.06%</td><td>96.73%</td><td>59.98%</td><td>74.05%</td></tr>
+<tr><td>5-class, macro average</td><td>75.12%</td><td>83.61%</td><td>49.41%</td><td>50.00%</td></tr>
+<tr><td>DoS</td><td></td><td>96.11%</td><td>78.55%</td><td>86.45%</td></tr>
+<tr><td>Probe</td><td></td><td>87.17%</td><td>65.39%</td><td>74.72%</td></tr>
+<tr><td>R2L</td><td></td><td>95.00%</td><td>1.32%</td><td>2.60%</td></tr>
+<tr><td>U2R</td><td></td><td>75.00%</td><td>4.48%</td><td>8.45%</td></tr>
+<tr><td>Normal</td><td></td><td>64.79%</td><td>97.32%</td><td>77.79%</td></tr>
+</table>
+<p>Precision is high: when the model raises an alert, it is almost always a real attack. Recall is lower because the test file contains attack types that do not appear in the training file. R2L and U2R attacks are almost never caught. This is the standard, harder NSL-KDD split.</p>
+
+<h3>Blockchain overhead</h3>
+<table>
+<tr><th>Measure</th><th>Value</th></tr>
+<tr><td>Contract deployment</td><td>815,789 gas</td></tr>
+<tr><td>Logging one alert</td><td>about 123,700 gas</td></tr>
+<tr><td>Cost per alert at 20 gwei</td><td>about 0.0025 ETH</td></tr>
+<tr><td>Logging latency on the local network</td><td>about 8 to 11 ms average</td></tr>
+<tr><td>Model prediction time</td><td>0.009 ms per record</td></tr>
+</table>
+<figure>
+<div class="crop" style="aspect-ratio: 1568 / 460;"><img src="screenshots/3-detail.png" alt="Model performance and blockchain overhead panels" style="margin-top: -119%;"></div>
+<figcaption>Figure 4. Model performance and blockchain overhead as shown on the dashboard.</figcaption>
+</figure>
+
+<h2>12. Troubleshooting</h2>
+<table>
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>Banner says "Cannot verify: Contract not found on the node"</td><td>The blockchain node was restarted. Run <code>start.ps1</code> again.</td></tr>
+<tr><td>Banner says "Cannot reach blockchain node"</td><td>The Hardhat window was closed. Run <code>start.ps1</code> again.</td></tr>
+<tr><td>Port 5000 or 8545 is already in use</td><td>Close the other program using it, or the earlier ChainGuard windows.</td></tr>
+<tr><td>All alerts disappeared after a restart</td><td>Expected. The local blockchain is kept in memory, so a restart begins with an empty chain and an empty database.</td></tr>
+<tr><td>Package installation fails on first start</td><td>Check the internet connection, delete the <code>.venv</code> folder, and run <code>start.ps1</code> again.</td></tr>
+</table>
+
+<h2>13. Limits of the prototype</h2>
+<ul>
+<li>The blockchain is a local Hardhat test network with one node and instant mining. It is not a public network, and its data is lost when the node stops.</li>
+<li>Traffic is replayed from the dataset, not captured from a live network.</li>
+<li>NSL-KDD has no IP addresses. Source and target IPs are generated for the demo and are the same every time for a given record.</li>
+<li>Transactions are signed by an unlocked Hardhat test account. A real deployment needs a private key held by the IDS node.</li>
+<li>Cost and latency on a public network would be much higher than the local figures above.</li>
+</ul>
+
+</body>
+</html>

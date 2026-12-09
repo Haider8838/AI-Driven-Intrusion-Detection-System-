@@ -1,0 +1,9 @@
+scikit-learn
+pandas
+numpy
+joblib
+flask
+requests
+eth-abi
+eth-utils
+eth-hash[pycryptodome]

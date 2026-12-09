@@ -1,0 +1,105 @@
+{
+  "dataset": "NSL-KDD (train: KDDTrain+, test: KDDTest+)",
+  "model": "RandomForestClassifier(n_estimators=200)",
+  "train_rows": 125973,
+  "test_rows": 22544,
+  "predict_ms_per_record": 0.009,
+  "binary": {
+    "accuracy": 0.7606,
+    "precision": 0.9673,
+    "recall": 0.5998,
+    "f1": 0.7405
+  },
+  "multiclass": {
+    "accuracy": 0.7512,
+    "macro": {
+      "precision": 0.8361,
+      "recall": 0.4941,
+      "f1": 0.5
+    },
+    "weighted": {
+      "precision": 0.8145,
+      "recall": 0.7512,
+      "f1": 0.705
+    }
+  },
+  "per_class": {
+    "Normal": {
+      "precision": 0.6479,
+      "recall": 0.9732,
+      "f1": 0.7779,
+      "support": 9711
+    },
+    "DoS": {
+      "precision": 0.9611,
+      "recall": 0.7855,
+      "f1": 0.8645,
+      "support": 7460
+    },
+    "Probe": {
+      "precision": 0.8717,
+      "recall": 0.6539,
+      "f1": 0.7472,
+      "support": 2421
+    },
+    "R2L": {
+      "precision": 0.95,
+      "recall": 0.0132,
+      "f1": 0.026,
+      "support": 2885
+    },
+    "U2R": {
+      "precision": 0.75,
+      "recall": 0.0448,
+      "f1": 0.0845,
+      "support": 67
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "Normal",
+      "DoS",
+      "Probe",
+      "R2L",
+      "U2R"
+    ],
+    "rows_actual_cols_predicted": [
+      [
+        9451,
+        74,
+        186,
+        0,
+        0
+      ],
+      [
+        1561,
+        5860,
+        39,
+        0,
+        0
+      ],
+      [
+        675,
+        163,
+        1583,
+        0,
+        0
+      ],
+      [
+        2838,
+        0,
+        8,
+        38,
+        1
+      ],
+      [
+        62,
+        0,
+        0,
+        2,
+        3
+      ]
+    ]
+  },
+  "train_seconds": 11.17
+}
